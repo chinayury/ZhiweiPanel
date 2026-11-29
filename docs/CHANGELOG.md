@@ -36,6 +36,11 @@
 
 ---
 
+## v0.9.6（2026-11-28）
+
+- 构建工具链升级至 Go 1.26.11，纳入标准库 `net/http` 等组件的安全修复。CI 与 Release 从 `go.mod` 读取 Go 版本。
+- CI 和 Release 使用支持 Node 24 的 GitHub Checkout 和 Setup Go，适配当前托管运行器。
+
 ## v0.9.5（2026-11-28）
 
 - 创建站点数据库时，按 MySQL 或 MariaDB 的授权规则精确匹配库名中的下划线。已有站点账户保留原授权，管理员可用 `SHOW GRANTS` 复核。

@@ -1,9 +1,7 @@
 module github.com/zhiwei/panel
 
-// go 1.26.10：修复 GO-2026-6809（crypto/x509 信任已被攻陷的中间 CA）。
-// go1.26.9 受影响，本项目的 internal/logmgr 在做证书指纹校验时会走到
-// x509.Certificate.Verify，属于可达路径，因此必须升到 1.26.10 及以上。
-go 1.26.10
+// Go 1.26.11 包含 net/http 修复，并保留此前 crypto/x509 的安全修复。
+go 1.26.11
 
 require (
 	github.com/go-acme/lego/v4 v4.35.2

@@ -459,16 +459,12 @@ type Driver interface {
 
 ## 质量状态
 
-以下为当前仓库状态的实测结果。
+CI 在 Linux、Windows 和 macOS 上检查格式、构建、静态分析和全量测试，另在 Linux 上构建 Docker 镜像并检查面板与 nginx。Go 版本由 `go.mod` 指定。
 
 | 项 | 结果 |
 |----|------|
-| `go build ./...` | ✅ 通过（Go 1.26.10） |
-| `go vet ./...` | ✅ 零告警 |
-| `gofmt -l .` | ✅ 零输出 |
-| `go test ./...` | ✅ 全部通过：293 个测试函数（19 个包全绿），0 FAIL |
-| `govulncheck ./...` | ✅ `Your code is affected by 0 vulnerabilities`（须用与构建一致的 go1.26.10 工具链编译扫描器，见 [安全报告 §3.7](docs/SECURITY-v0.1.0.md)） |
-| 依赖升级 | Go `1.26.10`；`github.com/go-acme/lego/v4` `v4.25.2` → `v4.35.2`（修 GO-2026-5593 Webroot 路径穿越任意文件写）；零新增依赖 |
+| 构建、静态分析与测试 | [查看 CI 运行结果](https://github.com/chinayury/ZhiweiPanel/actions/workflows/ci.yml) |
+| `govulncheck ./...` | 使用与构建一致的 Go 工具链运行，方法见 [安全报告 §3.7](docs/SECURITY-v0.1.0.md) |
 | 代码规模 | 151 个 `.go` 文件 / 28023 行；17 个前端 ES Module / 7424 行；64 个测试文件 / 293 个测试函数 |
 | 线上端到端 | ✅ 35 项对抗用例全过、0 失败（生产机真实 nginx + 真实站点） |
 
