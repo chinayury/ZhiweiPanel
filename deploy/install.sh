@@ -18,6 +18,7 @@
 #                   ${INSTALL_DIR}/data/mysql-root.cnf（权限 0600）
 #   BIN_URL         二进制下载地址（必填，例：
 #                   BIN_URL=https://example.com/zhiweipanel-<version>-linux-amd64）
+#   BIN_SHA256      可选，所选架构二进制的 SHA-256（64 位十六进制）
 
 set -euo pipefail
 
@@ -328,11 +329,30 @@ case "$ARCH" in
     *) error "不支持的架构: $ARCH"; exit 1 ;;
 esac
 
-curl -fsSL -o "$INSTALL_DIR/zhiweipanel" "$BIN_URL" || {
-    error "二进制下载失败: $BIN_URL"
+if [[ -n "${BIN_SHA256:-}" && ! "$BIN_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]; then
+    error "BIN_SHA256 必须是 64 位十六进制摘要"
     exit 1
-}
-chmod +x "$INSTALL_DIR/zhiweipanel"
+fi
+
+# 同目录暂存，下载或校验失败时仍可启动原程序。
+candidate=""
+trap '[[ -z "$candidate" ]] || rm -f -- "$candidate"' EXIT
+trap 'exit 1' HUP INT TERM
+candidate=$(mktemp -- "$INSTALL_DIR/.zhiweipanel.XXXXXXXX")
+if ! curl -fsSL -o "$candidate" -- "$BIN_URL" || [[ ! -s "$candidate" ]]; then
+    error "二进制下载失败或文件为空"
+    exit 1
+fi
+if [[ -n "${BIN_SHA256:-}" ]]; then
+    checksum=$(sha256sum < "$candidate")
+    if [[ "${checksum%% *}" != "${BIN_SHA256,,}" ]]; then
+        error "二进制 SHA-256 校验失败"
+        exit 1
+    fi
+fi
+chmod 0755 "$candidate"
+mv -fT -- "$candidate" "$INSTALL_DIR/zhiweipanel"
+trap - EXIT HUP INT TERM
 info "二进制安装完成 ($GOARCH)"
 
 # ---------- 4. 初始化管理员 ----------

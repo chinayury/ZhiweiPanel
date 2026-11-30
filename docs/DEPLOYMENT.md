@@ -48,7 +48,7 @@
 仓库自带 `deploy/install.sh`，面向裸机 Linux + systemd：
 
 ```bash
-BIN_URL=https://your-host/zhiweipanel-0.1.1-linux-amd64 \
+BIN_URL="https://your-host/zhiweipanel-${VERSION:?请设置发行版本号}-linux-amd64" \
 PANEL_PASS='CHANGE_ME_at_least_8_chars' \
 bash deploy/install.sh
 ```
@@ -57,7 +57,8 @@ bash deploy/install.sh
 
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
-| `BIN_URL` | **必填** | 二进制下载地址，如 `https://example.com/zhiweipanel-0.1.1-linux-amd64` |
+| `BIN_URL` | **必填** | 与目标架构对应的二进制下载地址 |
+| `BIN_SHA256` | 空 | 可选的 64 位十六进制 SHA-256 摘要。从对应 Release 的 `checksums.txt` 复制目标架构那一行的第一列。填写后，安装脚本会在替换前校验下载内容。 |
 | `PANEL_PASS` | 交互式输入 | 管理员初始密码，**至少 8 位**。留空则脚本交互式读取（不落 shell 历史） |
 | `PANEL_USER` | `admin` | 管理员用户名 |
 | `PANEL_PORT` | `8888` | 面板端口 |
@@ -74,7 +75,7 @@ bash deploy/install.sh
 3. **移除发行版默认站点**（`/etc/nginx/sites-enabled/default`、`/etc/nginx/conf.d/default.conf`）：二者都在 `:80` 声明 `default_server`，与面板下发的 catch-all 默认站冲突（`nginx -t` 报 `a duplicate default server`，配置下发永远不生效——且安装期自检发现不了，冲突要等面板首次渲染才爆发）。先备份到 `/etc/nginx/zw-removed-vhosts/`（**不能留在原目录**：`include sites-enabled/*` 不带扩展名过滤，备份文件会被一起 include，冲突照旧）再移除，移除后跑 `nginx -t`，不通过就整体回滚并退出；无默认站点则跳过（幂等）；
 4. 创建目录结构：`data/certs`、`data/backups`、`data/logs`、`nginx/conf.d`；
 5. **幂等地**向 `/etc/nginx/nginx.conf` 的 `http { }` 块内注入 `include <INSTALL_DIR>/nginx/conf.d/*.conf;`——注入前备份为 `nginx.conf.zw-backup`，注入后跑 `nginx -t`，不通过就自动回滚并退出；
-6. 下载二进制到 `$INSTALL_DIR/zhiweipanel` 并 `chmod +x`；
+6. 在 `$INSTALL_DIR` 内暂存下载，检查文件非空并核对已配置的摘要，再原子替换 `zhiweipanel`。下载或校验失败时保留原可执行文件；
 7. 写 `/etc/systemd/system/zhiweipanel.service`（含 `-admin` / `-admin-pass`），`daemon-reload` + `enable` + `restart`；
 8. 放行防火墙（firewalld 或 ufw，二者都装了才处理）；
 9. 打印安装结果与常用命令。
