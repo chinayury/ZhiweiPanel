@@ -67,9 +67,8 @@
 
 ```bash
 # 1. 准备环境：nginx / PHP-FPM / MariaDB（install.sh 会自动装）
-# 2. 一键安装：二进制地址与管理员密码必须显式给出
+# 2. 指定二进制地址，按安装脚本提示输入初始管理员密码
 BIN_URL="https://your-host/zhiweipanel-${VERSION:?请先设置发行版本号}-linux-amd64" \
-PANEL_PASS='CHANGE_ME_at_least_8_chars' \
 INSTALL_PHP=1  PHP_VERSION=8.1 \
 INSTALL_MYSQL=1 \
 bash deploy/install.sh
@@ -81,7 +80,7 @@ journalctl -u zhiweipanel -f
 
 `install.sh` 会：安装 nginx / PHP-FPM / MariaDB → 创建目录 → **幂等地**向 nginx 主配置的 `http {}` 块内注入 `include` → 下载二进制 → 注册 systemd 服务并开机自启 → 放行防火墙 → 把 MariaDB root 凭据写入 `data/mysql-root.cnf`（权限 0600）供面板建库使用。
 
-手工部署也可以，只有三步：
+手工部署时，先按部署文档第 2.2 节准备仅 root 可读的初始密码文件。
 
 ```bash
 sudo mkdir -p /opt/zhiweipanel/data /opt/zhiweipanel/nginx/conf.d
@@ -95,7 +94,7 @@ sudo /opt/zhiweipanel/zhiweipanel \
   -data /opt/zhiweipanel/data \
   -conf /opt/zhiweipanel/nginx/conf.d \
   -nginx /usr/sbin/nginx \
-  -admin admin -admin-pass 'CHANGE_ME_at_least_8_chars'
+  -admin admin -admin-pass-file /etc/zhiweipanel/initial-admin-password
 ```
 
 ### Docker 部署
@@ -139,6 +138,7 @@ docker compose logs -f
 | `-container` | string | `nginx` | docker 模式下的 nginx 容器名 |
 | `-host-conf` | string | `/opt/zhiweipanel/nginx/conf.d` | docker 模式下宿主机挂载的 `conf.d` 路径 |
 | `-admin` | string | `admin` | 初始管理员用户名 |
+| `-admin-pass-file` | string | 空 | 创建管理员账户时原样读取此文件。与 `-admin-pass` 二选一 |
 | `-admin-pass` | string | 空 | 初始管理员密码，**仅在首次启动创建账户时生效**。留空且账户不存在时面板会打印警告，首次登录不可用 |
 | `-version` | bool | `false` | 打印版本号后退出 |
 | `-trusted-proxy` | string | 空 | 受信反向代理网段（CIDR 或单 IP，逗号分隔）。只有直连方落在这些网段内才采信 `X-Forwarded-For`，否则一律用直连地址。留空 = 不信任任何代理（默认，最安全） |

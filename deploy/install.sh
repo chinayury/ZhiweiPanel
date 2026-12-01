@@ -26,6 +26,7 @@ PANEL_PORT="${PANEL_PORT:-8888}"
 PANEL_USER="${PANEL_USER:-admin}"
 INSTALL_DIR="${INSTALL_DIR:-/opt/zhiweipanel}"
 PANEL_PASS="${PANEL_PASS:-}"
+export -n PANEL_PASS
 INSTALL_PHP="${INSTALL_PHP:-1}"
 PHP_VERSION="${PHP_VERSION:-8.1}"
 INSTALL_MYSQL="${INSTALL_MYSQL:-1}"
@@ -254,7 +255,13 @@ SQL
 
     # 把 root 密码写到本地凭据文件，权限 0600
     mkdir -p "$INSTALL_DIR/data"
-    cat > "$INSTALL_DIR/data/mysql-root.cnf" <<EOF
+    (
+        umask 077
+        temp_cnf=""
+        trap '[[ -z "$temp_cnf" ]] || rm -f -- "$temp_cnf"' EXIT
+        trap 'exit 1' HUP INT TERM
+        temp_cnf=$(mktemp -- "$INSTALL_DIR/data/.mysql-root.cnf.XXXXXXXX")
+        cat > "$temp_cnf" <<EOF
 # ZhiweiPanel MariaDB/MySQL root 凭据
 # 由 deploy/install.sh 自动生成；删除本文件 = 失去自动建库能力
 # 用途：站点创建时面板用此密码登录 root 执行 CREATE DATABASE / USER / GRANT
@@ -263,7 +270,8 @@ user=root
 password=${MYSQL_ROOT_PASS}
 socket=/run/mysqld/mysqld.sock
 EOF
-    chmod 0600 "$INSTALL_DIR/data/mysql-root.cnf"
+        mv -fT -- "$temp_cnf" "$INSTALL_DIR/data/mysql-root.cnf"
+    )
     info "MariaDB root 凭据已写入 $INSTALL_DIR/data/mysql-root.cnf（权限 0600）"
 else
     info "跳过 MySQL 安装（INSTALL_MYSQL=0）"
@@ -358,7 +366,7 @@ info "二进制安装完成 ($GOARCH)"
 # ---------- 4. 初始化管理员 ----------
 if [[ -z "$PANEL_PASS" ]]; then
     # 交互式读取，避免密码进入 shell 历史
-    read -r -s -p "请设置管理员密码（至少 8 位）: " PANEL_PASS
+    IFS= read -r -s -p "请设置管理员密码（至少 8 位）: " PANEL_PASS
     echo
 fi
 
@@ -366,6 +374,19 @@ if [[ ${#PANEL_PASS} -lt 8 ]]; then
     error "管理员密码至少 8 位"
     exit 1
 fi
+
+# 先以 0600 创建同目录临时文件，再替换旧凭据。保留口令中的所有字节。
+credential_dir=/etc/zhiweipanel
+install -d -m 0700 -- "$credential_dir"
+(
+    umask 077
+    temp_pass=$(mktemp -- "$credential_dir/.initial-admin-password.XXXXXXXX")
+    trap 'rm -f -- "$temp_pass"' EXIT
+    trap 'exit 1' HUP INT TERM
+    printf '%s' "$PANEL_PASS" > "$temp_pass"
+    mv -fT -- "$temp_pass" "$credential_dir/initial-admin-password"
+)
+unset PANEL_PASS
 
 # ---------- 5. 注册 systemd 服务 ----------
 info "注册 systemd 服务…"
@@ -387,7 +408,7 @@ ExecStart=${INSTALL_DIR}/zhiweipanel \\
   -site-conf ${INSTALL_DIR}/nginx/conf.d \\
   -nginx ${NGINX_BIN} \\
   -admin ${PANEL_USER} \\
-  -admin-pass '${PANEL_PASS}'
+  -admin-pass-file $credential_dir/initial-admin-password
 Restart=always
 RestartSec=5
 TimeoutStopSec=20

@@ -12,7 +12,7 @@ WorkingDirectory=/opt/zhiweipanel
 
 # 初始管理员口令放在 600 权限的 EnvironmentFile 里，**不要**写进本文件：
 # systemd 的 unit 文件默认全局可读，写进去等于把管理员口令公开。
-# 文件不存在时用 '-' 前缀忽略（面板会在首次启动时生成默认管理员）。
+# 首次创建账户时需要口令。账户已存在时可以移除环境文件。
 EnvironmentFile=-/etc/zhiweipanel/zhiweipanel.env
 
 ExecStart=/opt/zhiweipanel/zhiweipanel \

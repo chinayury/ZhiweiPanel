@@ -49,7 +49,6 @@
 
 ```bash
 BIN_URL="https://your-host/zhiweipanel-${VERSION:?请设置发行版本号}-linux-amd64" \
-PANEL_PASS='CHANGE_ME_at_least_8_chars' \
 bash deploy/install.sh
 ```
 
@@ -57,7 +56,7 @@ bash deploy/install.sh
 
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
-| `BIN_URL` | **必填** | 与目标架构对应的二进制下载地址 |
+| `BIN_URL` | **必填** | 与安装脚本同一 Release、对应目标架构的二进制下载地址 |
 | `BIN_SHA256` | 空 | 可选的 64 位十六进制 SHA-256 摘要。从对应 Release 的 `checksums.txt` 复制目标架构那一行的第一列。填写后，安装脚本会在替换前校验下载内容。 |
 | `PANEL_PASS` | 交互式输入 | 管理员初始密码，**至少 8 位**。留空则脚本交互式读取（不落 shell 历史） |
 | `PANEL_USER` | `admin` | 管理员用户名 |
@@ -76,11 +75,11 @@ bash deploy/install.sh
 4. 创建目录结构：`data/certs`、`data/backups`、`data/logs`、`nginx/conf.d`；
 5. **幂等地**向 `/etc/nginx/nginx.conf` 的 `http { }` 块内注入 `include <INSTALL_DIR>/nginx/conf.d/*.conf;`——注入前备份为 `nginx.conf.zw-backup`，注入后跑 `nginx -t`，不通过就自动回滚并退出；
 6. 在 `$INSTALL_DIR` 内暂存下载，检查文件非空并核对已配置的摘要，再原子替换 `zhiweipanel`。下载或校验失败时保留原可执行文件；
-7. 写 `/etc/systemd/system/zhiweipanel.service`（含 `-admin` / `-admin-pass`），`daemon-reload` + `enable` + `restart`；
+7. 把初始密码写入 root 专用的 `/etc/zhiweipanel/initial-admin-password`（0600），生成用 `-admin-pass-file` 指向它的 systemd 单元，重新加载、启用并启动服务；
 8. 放行防火墙（firewalld 或 ufw，二者都装了才处理）；
 9. 打印安装结果与常用命令。
 
-> **安全提醒**：`install.sh` 把 `-admin-pass` 明文写进了 systemd unit 文件。装完请立刻 `chmod 600 /etc/systemd/system/zhiweipanel.service`，并到面板里改掉初始密码（设置 → 修改密码）。改完可以把 unit 里的 `-admin-pass` 行删掉再 `systemctl daemon-reload`——该参数只在首次创建账户时生效，删掉不影响已存在的账户。
+成功登录后可以删除初始密码文件。已有账户重启时跳过读取。旧安装若曾把密码写入单元，请在面板设置中更换该密码，移除旧单元中的明文参数，并执行 `systemctl daemon-reload` 后重启服务。仅替换二进制会保留已有单元内容。
 
 ### 2.2 手动部署
 
@@ -97,13 +96,16 @@ sudo cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.zw-backup
 sudo sed -i '/^[[:space:]]*http[[:space:]]*{/a\    include /opt/zhiweipanel/nginx/conf.d/*.conf;' /etc/nginx/nginx.conf
 sudo nginx -t
 
-# 3. 启动（先手工跑一次确认能起来）
+# 3. 首次创建管理员时，交互输入密码并保存原始字节
+sudo install -d -m 0700 /etc/zhiweipanel
+sudo bash -c 'umask 077; IFS= read -rs -p "初始管理员密码: " pw </dev/tty && printf %s "$pw" > /etc/zhiweipanel/initial-admin-password'
+echo
 sudo /opt/zhiweipanel/zhiweipanel \
   -port 8888 \
   -data /opt/zhiweipanel/data \
   -conf /opt/zhiweipanel/nginx/conf.d \
   -nginx /usr/sbin/nginx \
-  -admin admin -admin-pass 'CHANGE_ME_at_least_8_chars'
+  -admin admin -admin-pass-file /etc/zhiweipanel/initial-admin-password
 ```
 
 面板启动时会自动创建这些目录：`data`、`conf`、`site-conf`（默认等于 `conf`）、`cert-dir`（默认 `data/certs`）、`backup-dir`（默认 `data/backups`）。
@@ -113,16 +115,7 @@ sudo /opt/zhiweipanel/zhiweipanel \
 仓库里的 `deploy/zhiweipanel.service` 可直接使用：
 
 > **初始管理员口令的环境变量名是 `ZW_ADMIN_PASS`**（旧版为 `SP_ADMIN_PASS`，改名时同步改了）。
-> 把口令写进 `/etc/zhiweipanel/zhiweipanel.env`（权限 0600）：
->
-> ```bash
-> sudo mkdir -p /etc/zhiweipanel
-> sudo sh -c 'printf "ZW_ADMIN_PASS=%s\n" "你的强口令" > /etc/zhiweipanel/zhiweipanel.env'
-> sudo chmod 600 /etc/zhiweipanel/zhiweipanel.env
-> ```
->
-> 该文件不存在时 systemd 会跳过（`-` 前缀），面板仍能启动，但**首次登录不可用**
-> （没有管理员账户）——此时需在面板里重新设置，或补上这个文件后重启。
+> 此手动模板沿用已有部署的 `EnvironmentFile` 约定。首次建号可先按第 2.2 节完成。若使用已有的环境文件，确保 `/etc/zhiweipanel/zhiweipanel.env` 归 root 所有、权限为 0600，并按 systemd 的环境文件语法设置口令。已建号后可以移除该文件。
 
 ```ini
 [Unit]
@@ -136,6 +129,7 @@ Type=simple
 # nginx 需 root 权限执行 nginx -t 与 reload
 User=root
 WorkingDirectory=/opt/zhiweipanel
+EnvironmentFile=-/etc/zhiweipanel/zhiweipanel.env
 
 ExecStart=/opt/zhiweipanel/zhiweipanel \
   -port 8888 \
@@ -143,7 +137,9 @@ ExecStart=/opt/zhiweipanel/zhiweipanel \
   -data /opt/zhiweipanel/data \
   -conf /opt/zhiweipanel/nginx/conf.d \
   -site-conf /opt/zhiweipanel/nginx/conf.d \
-  -nginx /usr/sbin/nginx
+  -nginx /usr/sbin/nginx \
+  -admin admin \
+  -admin-pass '${ZW_ADMIN_PASS}'
 
 Restart=always
 RestartSec=5
@@ -170,7 +166,7 @@ sudo systemctl enable zhiweipanel      # 开机自启
 sudo systemctl start zhiweipanel
 ```
 
-> `-admin-pass` 没有写进上面的单元文件（`install.sh` 生成的版本才有）。这样启动时面板发现账户不存在会打印警告「未指定 -admin-pass 且管理员账户不存在，首次登录将不可用」。两种做法二选一：**要么**把 `-admin-pass` 写进 unit（记得 `chmod 600`），**要么**启动一次带 `-admin-pass` 把账户建出来，之后再删掉该参数。
+第 2.1 节安装脚本生成的单元使用密码文件路径。复制手动模板时，如需同样的行为，可移除 `EnvironmentFile` 行，并将最后一个参数改为 `-admin-pass-file /etc/zhiweipanel/initial-admin-password`。
 
 ### 2.4 服务管理
 
@@ -272,6 +268,7 @@ zhiweipanel \
 | `-container` | string | `nginx` | docker 模式下的 nginx 容器名 |
 | `-host-conf` | string | `/opt/zhiweipanel/nginx/conf.d` | docker 模式宿主机挂载的 `conf.d` |
 | `-admin` | string | `admin` | 初始管理员用户名 |
+| `-admin-pass-file` | string | 空 | 文件全部字节组成初始密码（包括空格与换行），与 `-admin-pass` 二选一。已存在的账户跳过读取 |
 | `-admin-pass` | string | 空 | 初始管理员密码，**仅首次启动生效** |
 | `-version` | bool | `false` | 打印版本号后退出 |
 | `-trusted-proxy` | string | 空 | 受信反向代理网段（CIDR / 单 IP，逗号分隔）。直连方不在其中时一律用直连地址；留空 = 不信任任何代理 |
@@ -485,7 +482,7 @@ journalctl -u zhiweipanel -n 100
 | `打开数据库失败` | 数据目录不可写或磁盘满 | `df -h`、`chown -R root:root /opt/zhiweipanel/data` |
 | `准备面板证书失败` | `-tls` 开启但数据目录不可写 | 同上；或先去掉 `-tls` 验证 |
 | `生成 catch-all dummy 证书失败` | 同上 | 同上 |
-| `未指定 -admin-pass 且管理员账户不存在` | 首次启动没给初始密码 | 带 `-admin-pass` 重启一次，或到设置里创建账户 |
+| `未指定初始密码且管理员账户不存在` | 首次启动未提供初始密码 | 按第 2.2 节准备密码文件，带 `-admin-pass-file` 重启 |
 | `MySQL 凭据文件 ... 不存在，子系统未启用` | 没装 MySQL 或没跑 install.sh | 只影响建库功能，不影响其它功能 |
 | 端口被占用 | 8888 已被占 | `ss -lntp \| grep 8888`，换 `-port` |
 
@@ -689,18 +686,17 @@ ufw allow 443/tcp
 | `/opt/zhiweipanel/data/certs/`、`data/ssl/` | `0700` | 证书私钥 |
 | `/opt/zhiweipanel/data/htpasswd/` | `0755` | 口令文件是 `0644`：nginx master 以 root 解析配置要能读，部分发行版的 worker 也按请求读 |
 | `/opt/zhiweipanel/data/backups/` | `0700` | 备份内容是站点全量文件 |
-| `/etc/systemd/system/zhiweipanel.service` | `0600` | 里面有 `-admin-pass` |
+| `/etc/zhiweipanel/initial-admin-password` | `0600` | 安装脚本创建，首次登录后可移除 |
 | `/opt/zhiweipanel/zhiweipanel` | `0755` | 可执行 |
 
 ```bash
 sudo chmod 700 /opt/zhiweipanel/data
 sudo chmod 600 /opt/zhiweipanel/data/zhiweipanel.db
-sudo chmod 600 /etc/systemd/system/zhiweipanel.service
 ```
 
 ### 10.2 凭据处理
 
-- **初始管理员密码**：`install.sh` 会写进 systemd unit。装完立刻改密码，并把 unit 里的 `-admin-pass` 删掉。
+- **初始管理员密码**：安装脚本将其写入 root 专用的密码文件。请按第 2.1 节处理旧安装中保留的明文参数。
 - **数据库密码**：创建站点时一次性明文回显，之后任何读路径都拿不到。丢了只能重置。
 - **站点访问认证密码**：只写不读，保存后不回显。
 - **API Token**：明文只在创建响应里出现一次，库里只存 SHA-256 摘要。丢了只能重建。

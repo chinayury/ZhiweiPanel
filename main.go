@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/tls"
 	"embed"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -79,6 +80,7 @@ func main() {
 		hostConf     = flag.String("host-conf", "/opt/zhiweipanel/nginx/conf.d", "docker 模式宿主机挂载的 conf.d")
 		adminUser    = flag.String("admin", "admin", "初始管理员用户名")
 		adminPass    = flag.String("admin-pass", "", "初始管理员密码（仅首次启动生效）")
+		passFile     = flag.String("admin-pass-file", "", "初始管理员密码文件（原样读取，仅创建账户时使用）")
 		showVersion  = flag.Bool("version", false, "显示版本号")
 		trustedProxy = flag.String("trusted-proxy", "", "受信反向代理网段（CIDR，逗号分隔）。只有直连方落在这些网段里时才采信 X-Forwarded-For 作为客户端 IP；留空 = 一律使用直连地址（默认，最安全）")
 	)
@@ -116,7 +118,15 @@ func main() {
 	defer db.Close()
 
 	// 管理员账户
-	if *adminPass != "" {
+	if *passFile != "" {
+		if *adminPass != "" {
+			log.Fatal("请只指定 -admin-pass 或 -admin-pass-file 之一")
+		}
+		if err := ensureAdminFromFile(db, *adminUser, *passFile); err != nil {
+			log.Fatalf("初始化管理员账户失败: %v", err)
+		}
+		log.Printf("管理员账户已就绪: %s", *adminUser)
+	} else if *adminPass != "" {
 		if err := api.EnsureAdminUser(db, *adminUser, *adminPass); err != nil {
 			log.Fatalf("初始化管理员账户失败: %v", err)
 		}
@@ -125,7 +135,7 @@ func main() {
 		// 防止残留在 /proc/<pid>/cmdline（权限 0444，任何本地用户可读）。
 		scrubAdminPassArg()
 	} else if _, _, err := db.GetUser(*adminUser); err != nil {
-		log.Printf("警告: 未指定 -admin-pass 且管理员账户不存在，首次登录将不可用")
+		log.Printf("警告: 未指定初始密码且管理员账户不存在，首次登录将不可用")
 	}
 
 	// 把版本号写进 settings，前端顶栏与设置页才能显示。
@@ -439,6 +449,19 @@ func main() {
 	for _, s := range httpSrvs {
 		_ = s.Shutdown(shutCtx)
 	}
+}
+
+func ensureAdminFromFile(db *store.DB, username, path string) error {
+	_, _, err := db.GetUser(username)
+	if !errors.Is(err, model.ErrNotFound) {
+		return err
+	}
+	password, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("读取初始管理员密码文件: %w", err)
+	}
+	defer clear(password)
+	return api.EnsureAdminUser(db, username, string(password))
 }
 
 // scrubAdminPassArg 擦除命令行参数中的 -admin-pass 明文密码。
