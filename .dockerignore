@@ -7,6 +7,7 @@
 .deploy
 security-audit
 .workbuddy
+.zcode
 
 # 文档与测试不需要进构建上下文
 docs

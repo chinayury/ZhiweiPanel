@@ -33,6 +33,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
 FROM alpine:3.24
 
 RUN apk add --no-cache nginx ca-certificates tzdata curl \
+        'libssl3>=3.5.10-r0' 'libcrypto3>=3.5.10-r0' \
     && cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime \
     && echo "Asia/Shanghai" > /etc/timezone
 
