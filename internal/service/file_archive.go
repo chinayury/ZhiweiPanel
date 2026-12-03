@@ -103,6 +103,10 @@ func (s *Service) CompressPaths(ctx context.Context, site *model.Site, baseRel s
 		if strings.HasPrefix(relBase, "../") || filepath.IsAbs(relBase) {
 			return fmt.Errorf("%w: 只能压缩当前目录内的条目", ErrInvalidPath)
 		}
+		// 套接字、命名管道等没有可归档的文件内容，打开管道还可能阻塞。
+		if !info.IsDir() && !info.Mode().IsRegular() {
+			return nil
+		}
 		totalBytes += info.Size()
 		if !info.IsDir() && totalBytes > maxArchiveBytes {
 			return fmt.Errorf("压缩内容超过 %d GB 上限", maxArchiveBytes/(1<<30))
@@ -137,9 +141,6 @@ func (s *Service) CompressPaths(ctx context.Context, site *model.Site, baseRel s
 			continue
 		}
 		if !info.IsDir() {
-			if info.Mode()&os.ModeSymlink != 0 {
-				continue
-			}
 			if err := addPath(full, info); err != nil {
 				return "", err
 			}
@@ -172,20 +173,6 @@ func (s *Service) CompressPaths(ctx context.Context, site *model.Site, baseRel s
 				}
 				return nil
 			}
-			if d.IsDir() && p == full {
-				info, ierr := d.Info()
-				if ierr != nil {
-					return ierr
-				}
-				return addPath(p, info)
-			}
-			if d.IsDir() {
-				info, ierr := d.Info()
-				if ierr != nil {
-					return ierr
-				}
-				return addPath(p, info)
-			}
 			info, ierr := d.Info()
 			if ierr != nil {
 				return ierr
@@ -196,7 +183,7 @@ func (s *Service) CompressPaths(ctx context.Context, site *model.Site, baseRel s
 		}
 	}
 	if len(entries) == 0 {
-		return "", errors.New("没有可压缩的内容（选中项均为空或受保护目录）")
+		return "", errors.New("没有可压缩的内容（仅支持普通文件和目录，受保护路径和特殊文件会跳过）")
 	}
 
 	archiveName := "archive-" + time.Now().Format("20060102-150405") + ext

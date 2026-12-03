@@ -4,9 +4,11 @@ import (
 	"archive/tar"
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/zhiwei/panel/internal/model"
@@ -62,6 +64,48 @@ func TestCompressAndExtractZipAndTarGz(t *testing.T) {
 			// 站点根 logs 必须被跳过（它不是用户内容，且可能很大）。
 			if _, err := os.Stat(filepath.Join(root, "out", "logs")); !os.IsNotExist(err) {
 				t.Fatalf("解压不应包含站点 logs")
+			}
+		})
+	}
+}
+
+func TestCompressSkipsSocket(t *testing.T) {
+	svc, site, root := newFileOpService(t)
+	writeTestFile(t, root, "dir/keep.sock", "regular")
+	if err := os.Mkdir(filepath.Join(root, "dir", "empty"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// 套接字路径长度有限，使用短相对路径，避免受系统临时目录长度影响。
+	t.Chdir(root)
+	ln, err := net.Listen("unix", filepath.Join("dir", "live"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	for _, format := range []string{"zip", "tar.gz"} {
+		t.Run(format, func(t *testing.T) {
+			name, err := svc.CompressPaths(t.Context(), site, "", []string{"dir/live"}, format)
+			if name != "" || err == nil || !strings.Contains(err.Error(), "没有可压缩的内容") {
+				t.Errorf("单选套接字应提示无可压缩内容，得到 %q, %v", name, err)
+			}
+			archive, err := svc.CompressPaths(t.Context(), site, "", []string{"dir"}, format)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dest := "out-" + format
+			if _, err := svc.ExtractArchive(t.Context(), site, archive, dest); err != nil {
+				t.Fatal(err)
+			}
+			dir := filepath.Join(root, dest, "dir")
+			if b, err := os.ReadFile(filepath.Join(dir, "keep.sock")); err != nil || string(b) != "regular" {
+				t.Fatalf("普通 .sock 文件应保留，得到 %q, %v", b, err)
+			}
+			if info, err := os.Stat(filepath.Join(dir, "empty")); err != nil || !info.IsDir() {
+				t.Fatalf("空目录应保留: %v", err)
+			}
+			if _, err := os.Lstat(filepath.Join(dir, "live")); !os.IsNotExist(err) {
+				t.Errorf("套接字应跳过: %v", err)
 			}
 		})
 	}
