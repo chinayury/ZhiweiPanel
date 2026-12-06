@@ -494,3 +494,18 @@ CI 在 Linux、Windows 和 macOS 上检查格式、构建、静态分析和全�
 16. **数据库中心只管理 `site_*` 库**。系统库在任何动作前即被拒绝；Docker 镜像未内置 `mysql`/`mysqldump` 客户端时，导入/导出会给出明确错误（宿主机安装 MariaDB 客户端即可）。
 17. **历史流量数字不会自动重算**。旧采集器重复累加导致历史值偏高；增量采集器按偏移读取新记录，需要干净起点可在设置页执行「清空统计」。
 18. **文件压缩/解压有硬上限**。压缩 2GB 原始字节 / 2 万条目；解压 500MB / 5000 条目 / 单文件 100MB。超出直接报错，不做自动分卷。
+
+---
+
+## 许可与信息
+
+开发者：智维ITMSKY  
+版权：Copyright (C) 2026 智维ITMSKY  
+官网：http://www.itmsky.com  
+许可证：GNU Affero General Public License v3.0 or later（AGPL-3.0-or-later，见 [LICENSE](LICENSE)）  
+SPDX-License-Identifier: AGPL-3.0-or-later
+
+> 本程序是自由软件：你可以遵照 GNU Affero 通用公共许可证第3版或后续版本的规定，重新分发和/或修改它。
+> 本程序旨在广泛共享，但不提供任何担保；甚至不包含适销性和特定用途适用性的默示保证。详情请参阅 GNU Affero General Public License。
+> 如果你修改本程序并通过网络向公众提供服务（SaaS、Web、API等在线服务），你必须向该服务的使用者提供对应修改后的完整源代码。
+> 你应当随本程序一同收到 GNU Affero General Public License 的副本；如未收到，详见 <https://www.gnu.org/licenses/>。
