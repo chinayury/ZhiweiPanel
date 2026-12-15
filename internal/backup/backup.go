@@ -108,11 +108,14 @@ func BackupSite(ctx context.Context, svc *service.Service, site *model.Site) (*m
 // 站点根目录的 logs 子目录会被跳过（access.log 经常几十 MB，
 // 备份价值低反而让备份包迅速膨胀）。要备份日志请用单独的
 // "备份目录"任务（v0.2.0 暂未实现）。
-func backupSiteTarGz(ctx context.Context, out *os.File, site *model.Site, svc *service.Service) error {
+func backupSiteTarGz(ctx context.Context, out io.Writer, site *model.Site, svc *service.Service) (err error) {
 	gz := gzip.NewWriter(out)
-	defer gz.Close()
 	tw := tar.NewWriter(gz)
-	defer tw.Close()
+	defer func() {
+		// gzip footer is written during Close; losing that error can publish a
+		// truncated backup as valid even when the underlying file closes cleanly.
+		err = errors.Join(err, tw.Close(), gz.Close())
+	}()
 
 	// 1. 写一份渲染好的 nginx conf 进 tar，方便恢复时直接 cp 到 conf.d
 	rendered, err := svc.RenderSiteConfig(site)
@@ -177,7 +180,7 @@ func backupSiteTarGz(ctx context.Context, out *os.File, site *model.Site, svc *s
 		}
 		defer f.Close()
 		if _, err := io.Copy(tw, f); err != nil {
-			return nil
+			return err
 		}
 		return nil
 	})

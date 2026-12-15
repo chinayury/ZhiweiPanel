@@ -4,7 +4,7 @@
 
 - 采用 SemVer：`MAJOR.MINOR.PATCH`
 - **版本号锁定**：一旦声明 `vX.Y.Z`，该版本即锁定，发布流程**不得**自动递增
-- 版本号单一权威源：`internal/version/version.go` 的 `const Version = "0.1.0"`
+- 版本号单一权威源：`internal/version/version.go` 的 `const Version`
   （`main.go` 里是 `var Version = version.Version`——这样 `-ldflags "-X main.Version=..."` 也能覆盖，
   但**改版本号请只改 `internal/version/version.go` 这一处**，否则常驻门禁测试会失败）
 - **常驻门禁**：`internal/version/version_test.go` 在每次 `go test ./...` 时校验
@@ -35,6 +35,13 @@
 - 从本版本起，版本线只有一条：`0.1.x`。后续迭代为 `0.1.1`、`0.1.2`……
 
 ---
+
+## v0.9.11（2026-12-04）
+
+- 修复站点备份在 gzip 关闭或文件复制失败时可能返回成功的问题。写失败现在会终止备份并清理临时归档，不再生成或登记损坏的正式备份。
+- 新增完整归档读取、精确写入边界、gzip footer 失败和上下文取消叠加写失败的回归测试。
+- Docker 镜像内置 MariaDB 客户端，恢复数据库导入、导出和数据库备份能力，并在 CI 中增加客户端存在性断言。
+- 重做 README 首屏、快速上手和可视化预览，补充英文入口、迁移指南、Roadmap、社区治理文件与 Issue/PR 模板。
 
 ## v0.9.10（2026-12-03）
 
