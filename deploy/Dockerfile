@@ -32,8 +32,10 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
 # ---------- 运行阶段 ----------
 FROM alpine:3.24
 
-RUN apk add --no-cache nginx ca-certificates tzdata curl \
-        'libssl3>=3.5.10-r0' 'libcrypto3>=3.5.10-r0' \
+RUN apk add --no-cache nginx ca-certificates tzdata curl mariadb-client \
+    'libssl3>=3.5.10-r0' 'libcrypto3>=3.5.10-r0' \
+    && command -v mysql \
+    && command -v mysqldump \
     && cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime \
     && echo "Asia/Shanghai" > /etc/timezone
 

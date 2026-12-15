@@ -1,6 +1,6 @@
 # 智维面板 ZhiweiPanel 功能使用说明
 
-适用版本：**v0.9.0**（版本号权威源：`internal/version/version.go`）。
+版本号权威源：`internal/version/version.go`；当前发行版本请查看 [Releases](https://github.com/chinayury/ZhiweiPanel/releases)。
 
 本文讲**每个功能怎么用**：在哪配、字段含义、生效条件、注意事项。安装运维见 [DEPLOYMENT.md](DEPLOYMENT.md)，项目概览见 [README.md](../README.md)。
 

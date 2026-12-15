@@ -138,7 +138,7 @@ write_unit() {
   cat > "$unit" <<EOF
 [Unit]
 Description=ZhiweiPanel - 轻量建站面板
-Documentation=https://github.com/zhiwei/panel
+Documentation=https://github.com/chinayury/ZhiweiPanel
 After=network-online.target
 Wants=network-online.target
 

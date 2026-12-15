@@ -79,6 +79,7 @@ jobs:
           #   1. pid 文件里的 master 进程存活；
           #   2. nginx -t 通过（配置布局没被改坏）；
           #   3. 启动日志没有「初始配置下发失败」。
+          docker exec zhiweipanel-ci sh -ec 'command -v mysql && command -v mysqldump'
           docker exec zhiweipanel-ci sh -c 'kill -0 "$(cat /run/nginx/nginx.pid)"'
           docker exec zhiweipanel-ci nginx -t
           if docker logs zhiweipanel-ci 2>&1 | grep -q "初始配置下发失败"; then

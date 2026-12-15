@@ -1,6 +1,6 @@
 # 智维面板 ZhiweiPanel 环境部署教程
 
-适用版本：**v0.1.1**（版本号权威源：`internal/version/version.go`）。
+版本号权威源：`internal/version/version.go`；当前发行版本请查看 [Releases](https://github.com/chinayury/ZhiweiPanel/releases)。
 
 本文只讲**安装与运维**。功能怎么用见 [USAGE.md](USAGE.md)，项目概览见 [README.md](../README.md)。
 
@@ -120,7 +120,7 @@ sudo /opt/zhiweipanel/zhiweipanel \
 ```ini
 [Unit]
 Description=ZhiweiPanel - 轻量建站面板
-Documentation=https://github.com/zhiwei/panel
+Documentation=https://github.com/chinayury/ZhiweiPanel
 After=network-online.target
 Wants=network-online.target
 
@@ -197,7 +197,7 @@ docker compose logs -f
 
 | 项 | 值 |
 |----|----|
-| 镜像 | `zhiweipanel:${VERSION:-0.1.0}`，构建参数 `VERSION` 透传到 Dockerfile 的 `-ldflags "-X main.Version=..."` |
+| 镜像 | `zhiweipanel:${VERSION:-local}`，构建参数 `VERSION` 透传到 Dockerfile 的 `-ldflags "-X main.Version=..."` |
 | 端口 | `${PANEL_PORT:-8888}:8888`、`${HTTP_PORT:-80}:80`、`${HTTPS_PORT:-443}:443` |
 | 容器用户 | `root`（需要执行 `nginx -t` 与 reload） |
 | 卷 | `site-data` → `/opt/zhiweipanel/data`；`nginx-conf` → `/etc/nginx/conf.d`；`wwwroot` → `/www/wwwroot` |
@@ -230,7 +230,8 @@ zhiweipanel \
 
 ### 3.3 Docker 模式的注意点
 
-- 镜像基于 `alpine:3.24`，内置 nginx + ca-certificates + tzdata + curl，时区固定为 `Asia/Shanghai`。
+- 镜像基于 `alpine:3.24`，内置 nginx + ca-certificates + tzdata + curl + MariaDB 客户端，时区固定为 `Asia/Shanghai`。
+- 镜像内置 `mysql` / `mysqldump`，用于数据库导入、导出和数据库备份。客户端存在不代表连接天然可用：使用 Unix socket 时，仍需把宿主机 socket 目录挂载进容器，并确保 `mysql-root.cnf` 中的 socket 路径在容器内可见。默认 compose 不自动挂载宿主 socket，避免扩大容器权限。
 - **入口脚本会先拉起容器内的 nginx，再启动面板**（`deploy/docker-entrypoint.sh`）。面板只负责「下发配置 → `nginx -t` → reload」，从不 start nginx；容器里也没有 systemd，没有这个入口镜像内就没有 nginx 进程，首屏配置下发会直接报 `invalid PID number "" in "/run/nginx/nginx.pid"`。
 - 镜像内置了 `deploy/nginx.conf`：面板的 `conf.d` include 被放在 `http {}` **内**。alpine 默认把它放在 root context，而面板下发的配置里既有 http 级指令（`log_format` / `limit_req_zone`）也有 server 块，直接挂载会报 `"log_format" directive is not allowed here`。同时把 pid 路径显式固定为 `/run/nginx/nginx.pid`。**不要**把 `nginx.conf` 放进 `nginx-conf` 卷——该卷挂载在 `/etc/nginx/conf.d`，不会覆盖主配置。
 - 发行版自带的 `http.d/default.conf`（`:80` 上的 `default_server`）已在镜像构建阶段删除，否则会与面板下发的 catch-all 冲突（重复定义 default server）。
@@ -400,15 +401,15 @@ sudo journalctl -u zhiweipanel -n 50
 升级二进制时不需要手动改版本号，但**要确认版本号是同一个权威源**：
 
 ```bash
-/opt/zhiweipanel/zhiweipanel -version        # 期望输出：ZhiweiPanel 0.1.0
+/opt/zhiweipanel/zhiweipanel -version        # 输出应与当前源码或 Release 标签一致
 ```
 
-版本号唯一来源是 `internal/version/version.go` 的 `const Version = "0.1.1"`。`internal/version/version_test.go` 是常驻门禁，会校验 Dockerfile、compose、install.sh、README、CHANGELOG 里的版本锚点与权威源一致——**改版本号只改那一处**，然后跑 `go test ./internal/version/`。
+版本号唯一来源是 `internal/version/version.go` 的 `const Version`。`internal/version/version_test.go` 是常驻门禁，会校验 Dockerfile、compose、install.sh、README、CHANGELOG 里的版本锚点与权威源一致——**改版本号只改那一处**，然后跑 `go test ./internal/version/`。
 
 > ⚠ **`-version` 不能唯一标识一个二进制。**
 >
-> 本项目在 2026-10-28 做过**版本线重置**（当前代码以 `v0.1.0` 发布，功能集来自原 `v0.2.2`）。
-> 后果是：早于重置的 `0.1.x` 构建与当前的 `v0.1.0` **都自报 `ZhiweiPanel 0.1.0`**。
+> 本项目在 2026-10-28 做过**版本线重置**（重置时以 `v0.1.0` 发布，功能集来自原 `v0.2.2`）。
+> 后果是：早于重置的 `0.1.x` 构建与重置后的 `v0.1.0` **都自报 `ZhiweiPanel 0.1.0`**。
 > 线上实测清理旧二进制时，同一台机器上有 **4 个不同 md5 的二进制自报同一个版本号**。
 >
 > 核对与回滚请用 **md5**（或 `go version -m` 看构建信息），不要只看 `-version`：
