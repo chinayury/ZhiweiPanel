@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 部署与排障
+    url: https://github.com/chinayury/ZhiweiPanel/blob/main/docs/DEPLOYMENT.md
+    about: 安装、升级、nginx、证书和常见问题
+  - name: 安全漏洞私密报告
+    url: https://github.com/chinayury/ZhiweiPanel/security/advisories/new
+    about: 请不要在公开 Issue 中提交敏感信息
