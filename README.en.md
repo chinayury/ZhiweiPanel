@@ -3,7 +3,7 @@
 [![CI](https://github.com/chinayury/ZhiweiPanel/actions/workflows/ci.yml/badge.svg)](https://github.com/chinayury/ZhiweiPanel/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/chinayury/ZhiweiPanel)](https://github.com/chinayury/ZhiweiPanel/releases)
 [![Go](https://img.shields.io/badge/Go-1.26.11-00ADD8)](https://go.dev/)
-[![License](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 [中文](README.md) · [Documentation](docs/) · [Releases](https://github.com/chinayury/ZhiweiPanel/releases)
 
@@ -116,6 +116,6 @@ If ZhiweiPanel is useful to you, consider starring the repository.
 
 ## License
 
-GNU Affero General Public License v3.0 or later. If you modify the program and provide it over a network to the public, you must offer the corresponding modified source code to its users.
+MIT License. If you modify the program and provide it over a network to the public, you must offer the corresponding modified source code to its users.
 
 See [LICENSE](LICENSE).

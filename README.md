@@ -3,7 +3,7 @@
 [![CI](https://github.com/chinayury/ZhiweiPanel/actions/workflows/ci.yml/badge.svg)](https://github.com/chinayury/ZhiweiPanel/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/chinayury/ZhiweiPanel)](https://github.com/chinayury/ZhiweiPanel/releases)
 [![Go](https://img.shields.io/badge/Go-1.26.11-00ADD8)](https://go.dev/)
-[![License](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 [中文](#quick-start) · [English](README.en.md) · [界面预览](#screenshots) · [使用文档](docs/USAGE.md) · [Releases](https://github.com/chinayury/ZhiweiPanel/releases)
 
@@ -260,7 +260,7 @@ Docker 便于隔离和重建；裸机 directly 管理宿主机 nginx。两者共
 
 - 开发者：智维ITMSKY
 - 官网：http://www.itmsky.com
-- 许可证：GNU Affero General Public License v3.0 or later（AGPL-3.0-or-later）
+- 许可证：MIT License
 - 如果你修改本程序并通过网络向公众提供服务，需要向该服务使用者提供对应修改后的完整源代码。
 
 详见 [LICENSE](LICENSE)。
